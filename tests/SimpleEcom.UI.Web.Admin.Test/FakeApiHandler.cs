@@ -66,14 +66,21 @@ internal sealed class FakeApiHandler : HttpMessageHandler
     public int CountRequests(HttpMethod method, string pathAndQuery) =>
         Requests.Count(r => r == Key(method, pathAndQuery));
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>Cuerpo JSON de la última petición que lo llevaba (POST/PUT), tal cual se envió.</summary>
+    public string? LastBody { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var key = Key(request.Method, request.RequestUri!.PathAndQuery);
         Requests.Add(key);
+        if (request.Content is not null)
+        {
+            LastBody = await request.Content.ReadAsStringAsync(cancellationToken);
+        }
 
-        return Task.FromResult(_routes.TryGetValue(key, out var respond)
+        return _routes.TryGetValue(key, out var respond)
             ? respond(request)
-            : Problem(HttpStatusCode.NotFound, "Fake.RouteNotFound", $"Ruta no simulada: {key}"));
+            : Problem(HttpStatusCode.NotFound, "Fake.RouteNotFound", $"Ruta no simulada: {key}");
     }
 
     private static string Key(HttpMethod method, string pathAndQuery) => $"{method} {pathAndQuery}";

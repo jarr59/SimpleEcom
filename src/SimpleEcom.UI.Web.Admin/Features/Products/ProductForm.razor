@@ -33,8 +33,9 @@
             </div>
 
             <div class="col-md-4">
-                <label for="price" class="form-label">Precio</label>
-                <InputNumber id="price" class="form-control" step="0.01" min="0" @bind-Value="Vm.Form.Price" />
+                <label for="price" class="form-label">Precio base</label>
+                <InputNumber id="price" class="form-control" step="0.01" min="0" @bind-Value="Vm.Form.Price" aria-describedby="price-help" />
+                <div id="price-help" class="form-text">Cada sucursal puede tener su propio precio (Sucursales › Precios).</div>
                 <ValidationMessage For="() => Vm.Form.Price" class="text-danger" />
             </div>
 

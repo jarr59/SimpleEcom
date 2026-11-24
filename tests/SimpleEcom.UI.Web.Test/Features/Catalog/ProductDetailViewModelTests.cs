@@ -1,4 +1,5 @@
 using System.Net;
+using SimpleEcom.UI.Web.Features.Branches;
 using SimpleEcom.UI.Web.Features.Catalog;
 
 namespace SimpleEcom.UI.Web.Test.Features.Catalog;
@@ -10,7 +11,7 @@ public class ProductDetailViewModelTests
     private readonly FakeApiHandler _api = new();
     private readonly ProductDetailViewModel _vm;
 
-    public ProductDetailViewModelTests() => _vm = new ProductDetailViewModel(_api.CreateClient());
+    public ProductDetailViewModelTests() => _vm = new ProductDetailViewModel(_api.CreateClient(), CurrentBranchProvider.Fixed(null));
 
     [Fact]
     public async Task LoadAsync_ActiveProduct_IsShown_WithRelatedProductsExcludingItself()
@@ -98,5 +99,45 @@ public class ProductDetailViewModelTests
         await _vm.LoadAsync(product.Id);
 
         Assert.False(_vm.CanBuy);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithBranch_AsksForThatBranchPriceAndRelatedProducts()
+    {
+        var branch = FakeApiHandler.Branch(name: "Sucursal Norte");
+        var product = FakeApiHandler.Product(sku: "MAIN", price: 15m);
+        var api = new FakeApiHandler()
+            .On(HttpMethod.Get, $"/api/products/{product.Id}?branchId={branch.Id}", HttpStatusCode.OK, product)
+            .On(HttpMethod.Get, $"/api/products?isActive=true&branchId={branch.Id}", HttpStatusCode.OK, new[]
+            {
+                FakeApiHandler.Product(sku: "OTHER"),
+                FakeApiHandler.Product(sku: "NOT-HERE", isListed: false)
+            });
+        var vm = new ProductDetailViewModel(api.CreateClient(), CurrentBranchProvider.Fixed(branch));
+
+        await vm.LoadAsync(product.Id);
+
+        Assert.Equal(15m, vm.Product?.Price);
+        Assert.Equal(branch, vm.Branch);
+        Assert.False(vm.IsUnavailableInBranch);
+        Assert.Equal(["OTHER"], vm.Related.Select(p => p.Sku));
+    }
+
+    [Fact]
+    public async Task LoadAsync_ProductNotSoldInTheBranch_IsShownWithANoticeButCannotBeBought()
+    {
+        var branch = FakeApiHandler.Branch(name: "Sucursal Norte");
+        var product = FakeApiHandler.Product(stock: 5, isListed: false);
+        var api = new FakeApiHandler()
+            .On(HttpMethod.Get, $"/api/products/{product.Id}?branchId={branch.Id}", HttpStatusCode.OK, product)
+            .On(HttpMethod.Get, $"/api/products?isActive=true&branchId={branch.Id}", HttpStatusCode.OK, Array.Empty<object>());
+        var vm = new ProductDetailViewModel(api.CreateClient(), CurrentBranchProvider.Fixed(branch));
+
+        await vm.LoadAsync(product.Id);
+
+        Assert.NotNull(vm.Product);
+        Assert.False(vm.IsNotFound);
+        Assert.True(vm.IsUnavailableInBranch);
+        Assert.False(vm.CanBuy);
     }
 }

@@ -321,6 +321,7 @@ async function checkAdmin(browser) {
       const { meta } = await storePage(`products/${item.id}`, { needles: [item.name] });
       assert(Number(JSON.parse(meta.jsonLd).offers.price) === 15.5, 'la tienda no muestra el precio editado');
     },
+    afterEditPage: async (page, item) => checkAssortment(page, item),
     afterDeactivate: async item => {
       await storePage(`products/${item.id}`, { status: 404, noindex: true });
       const r = await get(STORE + 'products');
@@ -349,6 +350,90 @@ async function checkAdmin(browser) {
   });
 
   await context.close();
+}
+
+/** Página de la tienda vista por un cliente que eligió esa sucursal (cookie de BranchCookie). */
+async function storeAs(branchId, path) {
+  const cookie = `${STORE.startsWith('https') ? '__Host-' : ''}simpleecom-branch=${branchId}`;
+  const response = await http.get(STORE + path, { headers: { cookie }, maxRedirects: 0, failOnStatusCode: false });
+  return { status: response.status(), html: initialHtml(await response.text()) };
+}
+
+const jsonLdPrice = html => Number(JSON.parse(seo(html).jsonLd).offers.price);
+
+/**
+ * Precios y surtido por sucursal desde el Admin, comprobando la tienda con la cookie de esa sucursal:
+ * precio especial → ficha y catálogo con ese precio; "no se vende aquí" → fuera del catálogo y ficha con aviso;
+ * restablecer → vuelve al precio base.
+ */
+async function checkAssortment(page, item) {
+  const area = 'admin';
+  const active = branches.filter(b => b.isActive);
+  const branch = active[0];
+  if (!branch) {
+    record(area, 'precios y surtido', 'warn', 'no hay sucursales activas: se omite');
+    return;
+  }
+
+  const key = item.id.replaceAll('-', '');
+  const basePrice = Number(item.price);
+  const special = 11.11;
+  // Con una sola sucursal activa la tienda la asume aunque no haya cookie (CurrentBranchProvider).
+  const priceWithoutCookie = active.length === 1 ? special : basePrice;
+
+  const openRow = async () => {
+    await page.goto(`${ADMIN}branches/${branch.id}/products`);
+    await page.locator('#search').fill(RUN);
+    await page.locator('#search').press('Enter');
+    await page.locator(`#price-${key}`).waitFor();
+    await page.locator('tbody tr').filter({ hasText: RUN }).first().waitFor();
+    return page.locator('tbody tr').filter({ has: page.locator(`#price-${key}`) });
+  };
+
+  await check(area, `precios y surtido: precio especial en ${branch.name}`, async () => {
+    const row = await openRow();
+    await setField(page, `#price-${key}`, String(special));
+    await row.getByRole('button', { name: 'Guardar' }).click();
+    await page.getByText(/guardado\./).waitFor();
+
+    const fromApi = await apiJson(`api/products/${item.id}?branchId=${branch.id}`);
+    assert(Number(fromApi.price) === special, `la Api devuelve ${fromApi.price} para la sucursal`);
+    const detail = await storeAs(branch.id, `products/${item.id}`);
+    assert(jsonLdPrice(detail.html) === special, `la ficha con cookie muestra ${jsonLdPrice(detail.html)}`);
+    const anonymous = await get(`${STORE}products/${item.id}`);
+    assert(jsonLdPrice(initialHtml(anonymous.text)) === priceWithoutCookie,
+      `sin cookie la ficha muestra ${jsonLdPrice(initialHtml(anonymous.text))}, se esperaba ${priceWithoutCookie}`);
+    await assertHealthy(page);
+    return `${special} en ${branch.name}; sin cookie ${priceWithoutCookie}`;
+  }, page);
+
+  await check(area, `precios y surtido: no se vende en ${branch.name}`, async () => {
+    const row = await openRow();
+    await page.locator(`#listed-${key}`).uncheck();
+    await row.getByRole('button', { name: 'Guardar' }).click();
+    await page.getByText(/guardado\./).waitFor();
+
+    const catalog = await storeAs(branch.id, 'products');
+    assert(!catalog.html.includes(`products/${item.id}`), 'sigue en el catálogo de la sucursal');
+    const detail = await storeAs(branch.id, `products/${item.id}`);
+    assert(detail.status === 200, `la ficha devuelve ${detail.status}, se esperaba 200 con aviso`);
+    assert(detail.html.includes('No disponible en'), 'la ficha no avisa de que la sucursal no lo vende');
+    if (active.length > 1) {
+      const other = await storeAs(active[1].id, 'products');
+      assert(other.html.includes(`products/${item.id}`), `desapareció también de ${active[1].name}`);
+    }
+  }, page);
+
+  await check(area, `precios y surtido: restablecer en ${branch.name}`, async () => {
+    const row = await openRow();
+    await row.getByRole('button', { name: /Restablecer/ }).click();
+    await page.getByText(/guardado\./).waitFor();
+
+    const fromApi = await apiJson(`api/products/${item.id}?branchId=${branch.id}`);
+    assert(fromApi.isListed && Number(fromApi.price) === basePrice, `la Api devuelve ${fromApi.price} / isListed=${fromApi.isListed}`);
+    const catalog = await storeAs(branch.id, 'products');
+    assert(catalog.html.includes(`products/${item.id}`), 'no volvió al catálogo de la sucursal');
+  }, page);
 }
 
 /** Rellena un campo y sale de él: los Input* de Blazor enlazan en el evento change. */
@@ -415,7 +500,10 @@ async function adminCrud(context, o) {
     await o.afterEdit(item);
   }, page);
 
+  if (o.afterEditPage) await o.afterEditPage(page, item);
+
   await check(area, `${o.label}: desactivar`, async () => {
+    await page.goto(`${ADMIN}${o.kind}`);
     await (await row()).getByRole('button', { name: 'Desactivar' }).click();
     await page.getByText(/desactivad[oa]\./).waitFor();
     item = await findInApi();

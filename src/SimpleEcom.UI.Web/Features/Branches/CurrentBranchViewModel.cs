@@ -1,21 +1,20 @@
 using SimpleEcom.Shared.Contracts.Branches;
-using SimpleEcom.Shared.Http;
 using SimpleEcom.UI.Web.Common;
 
 namespace SimpleEcom.UI.Web.Features.Branches;
 
 /// <summary>
 /// Sucursal en la que compra el cliente, para la barra bajo la cabecera.
-/// Si la sucursal guardada ya no existe o está inactiva se trata como "sin elegir";
-/// si solo hay una sucursal activa se asume esa sin preguntar.
+/// La resolución (cookie, sucursal inactiva, única sucursal) la hace <see cref="CurrentBranchProvider"/>,
+/// compartida con los precios de la página.
 /// </summary>
 public sealed class CurrentBranchViewModel : ViewModelBase
 {
-    private readonly BranchesApiClient _api;
+    private readonly CurrentBranchProvider _branches;
 
-    public CurrentBranchViewModel(BranchesApiClient api)
+    public CurrentBranchViewModel(CurrentBranchProvider branches)
     {
-        _api = api;
+        _branches = branches;
         Load = new AsyncOperation(Notify);
     }
 
@@ -37,18 +36,17 @@ public sealed class CurrentBranchViewModel : ViewModelBase
     /// <summary>Si la Api falla la barra no se muestra: la página ya informa del problema por su cuenta.</summary>
     public bool IsVisible => IsLoaded && Load.Error is null && Branches.Count > 0;
 
-    public async Task LoadAsync(Guid? selectedBranchId, CancellationToken cancellationToken = default)
+    public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         if (Load.IsBusy)
         {
             return;
         }
 
-        var result = await Load.RunAsync(() => _api.GetBranchesAsync(isActive: true, cancellationToken: cancellationToken));
+        var result = await Load.RunAsync(() => _branches.GetAsync(cancellationToken));
 
-        Branches = result.IsSuccess ? [.. result.Value.Where(b => b.IsActive)] : [];
-        Current = Branches.FirstOrDefault(b => b.Id == selectedBranchId)
-            ?? (Branches.Count == 1 ? Branches[0] : null);
+        Branches = result.IsSuccess ? result.Value.Branches : [];
+        Current = result.IsSuccess ? result.Value.Current : null;
 
         IsLoaded = true;
         Notify();

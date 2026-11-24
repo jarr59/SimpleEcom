@@ -64,8 +64,21 @@ else
             <h1 class="product-detail__name">@product.Name</h1>
             <p class="product-detail__sku">Ref. @product.Sku</p>
 
+            @* Precio de la sucursal del cliente (o el base si no ha elegido). *@
             <p class="product-detail__price">@CatalogDisplay.FormatPrice(product.Price, product.Currency)</p>
-            <StockBadge Stock="product.Stock" />
+
+            @if (Vm.IsUnavailableInBranch)
+            {
+                @* La ficha sigue siendo indexable (otras sucursales lo venden): solo se avisa y se bloquea la compra. *@
+                <div class="alert alert-warning product-detail__unavailable" role="status">
+                    No disponible en <strong>@(Vm.Branch?.Name ?? "tu sucursal")</strong>.
+                    <a href="@ChangeBranchHref">Cambiar de sucursal</a>
+                </div>
+            }
+            else
+            {
+                <StockBadge Stock="product.Stock" />
+            }
 
             @if (!string.IsNullOrWhiteSpace(product.Description))
             {
@@ -75,10 +88,14 @@ else
             <div class="product-detail__actions">
                 @* El carrito llegará con el contexto Carts de la Api; mientras tanto el botón queda deshabilitado. *@
                 <button type="button" class="btn btn-dark btn-lg" disabled aria-describedby="cart-hint">
-                    @(Vm.CanBuy ? "Añadir al carrito" : "Agotado")
+                    @(Vm.CanBuy ? "Añadir al carrito" : Vm.IsUnavailableInBranch ? "No disponible en tu sucursal" : "Agotado")
                 </button>
                 <p id="cart-hint" class="product-detail__hint">
-                    @(Vm.CanBuy ? "La compra online estará disponible muy pronto." : "Vuelve pronto: reponemos stock con frecuencia.")
+                    @(Vm.CanBuy
+                        ? "La compra online estará disponible muy pronto."
+                        : Vm.IsUnavailableInBranch
+                            ? "Puedes comprarlo eligiendo otra sucursal."
+                            : "Vuelve pronto: reponemos stock con frecuencia.")
                 </p>
             </div>
         </div>
@@ -103,6 +120,9 @@ else
     public HttpContext? HttpContext { get; set; }
 
     private string CanonicalPath => $"products/{Id}";
+
+    /// <summary>Tras elegir otra sucursal el cliente vuelve a esta ficha.</summary>
+    private string ChangeBranchHref => $"branches?returnUrl={Uri.EscapeDataString("/" + CanonicalPath)}";
 
     protected override void OnInitialized() => Vm.StateChanged += StateHasChanged;
 

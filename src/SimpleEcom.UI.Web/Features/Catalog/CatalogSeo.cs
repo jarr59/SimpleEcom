@@ -53,7 +53,7 @@ public static partial class CatalogSeo
                 ["url"] = absoluteUrl,
                 ["price"] = product.Price,
                 ["priceCurrency"] = product.Currency.ToString(),
-                ["availability"] = product.Stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+                ["availability"] = product is { Stock: > 0, IsListed: true } ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
                 ["itemCondition"] = "https://schema.org/NewCondition"
             }
         };

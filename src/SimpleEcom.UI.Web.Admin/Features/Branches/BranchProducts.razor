@@ -1,0 +1,161 @@
+@page "/branches/{Id:guid}/products"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject BranchProductsViewModel Vm
+@implements IDisposable
+
+@* Precios y surtido de una sucursal. Por defecto vende todo al precio base: cada fila guarda solo su excepción. *@
+
+<PageTitle>@Vm.Title · SimpleEcom Admin</PageTitle>
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="branches">Sucursales</a></li>
+        @if (Vm.Branch is not null)
+        {
+            <li class="breadcrumb-item"><a href="branches/@Vm.Branch.Id/edit">@Vm.Branch.Name</a></li>
+        }
+        <li class="breadcrumb-item active" aria-current="page">Precios y surtido</li>
+    </ol>
+</nav>
+
+<div class="mb-3">
+    <h1 class="h3 mb-1">@Vm.Title</h1>
+    <p class="text-muted mb-0">
+        Por defecto la sucursal vende todos los productos al precio base. Indica aquí qué no vende o a qué precio lo vende.
+    </p>
+</div>
+
+@if (Vm.IsNotFound)
+{
+    <div class="alert alert-warning" role="alert">La sucursal no existe o se eliminó.</div>
+    <a class="btn btn-outline-secondary" href="branches">Volver al listado</a>
+    return;
+}
+
+@if (Vm.SuccessMessage is not null)
+{
+    <div class="alert alert-success alert-dismissible" role="status">
+        @Vm.SuccessMessage
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="Vm.DismissMessages"></button>
+    </div>
+}
+
+@if (Vm.ErrorMessage is not null)
+{
+    <div class="alert alert-danger alert-dismissible" role="alert">
+        @Vm.ErrorMessage
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="Vm.DismissMessages"></button>
+    </div>
+}
+
+<form class="row g-2 align-items-end mb-3" @onsubmit="Vm.SearchAsync" @onsubmit:preventDefault>
+    <div class="col-sm-6 col-lg-4">
+        <label for="search" class="form-label">Buscar</label>
+        <input id="search" class="form-control" placeholder="Nombre o SKU" disabled="@Vm.IsAnyBusy" @bind="Vm.Search" />
+    </div>
+    <div class="col-auto">
+        <BusyButton Type="submit" CssClass="btn-outline-primary" Busy="Vm.Load.IsBusy" BusyText="Buscando…" Disabled="Vm.RowAction.IsBusy">
+            Buscar
+        </BusyButton>
+    </div>
+    <div class="col-auto">
+        <div class="form-check form-switch mb-2">
+            <input id="onlyExceptions" class="form-check-input" type="checkbox" role="switch" @bind="Vm.OnlyExceptions" />
+            <label for="onlyExceptions" class="form-check-label">Solo excepciones</label>
+        </div>
+    </div>
+</form>
+
+@if (Vm.Rows is null)
+{
+    <div class="d-flex align-items-center gap-2 text-muted" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando productos…
+    </div>
+}
+else if (!Vm.VisibleRows.Any())
+{
+    <div class="text-center text-muted border rounded p-5">
+        @(Vm.OnlyExceptions ? "Esta sucursal vende todos estos productos al precio base." : "No hay productos que coincidan con la búsqueda.")
+    </div>
+}
+else
+{
+    <div class="table-responsive @(Vm.Load.IsBusy ? "opacity-50 pe-none" : null)" aria-busy="@(Vm.Load.IsBusy ? "true" : null)">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Producto</th>
+                    <th scope="col" class="text-end">Precio base</th>
+                    <th scope="col">Precio en la sucursal</th>
+                    <th scope="col">Se vende aquí</th>
+                    <th scope="col" class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Vm.VisibleRows)
+                {
+                    var p = row.Saved;
+                    var key = p.ProductId.ToString("N");
+                    var busy = Vm.IsRowBusy(p.ProductId);
+                    <tr @key="p.ProductId" class="@(busy ? "table-active" : null)">
+                        <td><code>@p.Sku</code></td>
+                        <td>
+                            @p.Name
+                            @if (!p.IsActive)
+                            {
+                                <span class="badge text-bg-secondary ms-1">Inactivo</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">@p.BasePrice.ToString("N2") @p.Currency</td>
+                        <td style="min-width: 10rem">
+                            <label for="price-@key" class="visually-hidden">Precio de @p.Name en la sucursal</label>
+                            <input id="price-@key" type="number" step="0.01" min="0" class="form-control form-control-sm"
+                                   placeholder="@($"Base: {p.BasePrice:N2}")"
+                                   disabled="@(Vm.IsAnyBusy || !row.IsListed)"
+                                   @bind="row.PriceOverride" />
+                        </td>
+                        <td>
+                            <div class="form-check form-switch">
+                                <input id="listed-@key" class="form-check-input" type="checkbox" role="switch"
+                                       disabled="@Vm.IsAnyBusy" @bind="row.IsListed" />
+                                <label for="listed-@key" class="form-check-label">@(row.IsListed ? "Sí" : "No")</label>
+                            </div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <BusyButton CssClass="btn-sm btn-primary" Busy="busy" BusyText="Guardando…"
+                                        Disabled="@(Vm.IsAnyBusy || !row.IsDirty)" OnClick="() => Vm.SaveAsync(row)">
+                                Guardar
+                            </BusyButton>
+                            @if (row.IsDirty)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Vm.IsAnyBusy" @onclick="row.Discard">
+                                    Deshacer
+                                </button>
+                            }
+                            else if (row.HasException)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@Vm.IsAnyBusy"
+                                        @onclick="() => Vm.ResetAsync(row)">
+                                    Restablecer<span class="visually-hidden">: se vende al precio base</span>
+                                </button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="text-muted small">@Vm.Rows.Count(r => r.HasException) excepción(es) en @Vm.Rows.Count producto(s)</p>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override void OnInitialized() => Vm.StateChanged += StateHasChanged;
+
+    protected override Task OnParametersSetAsync() => Vm.LoadAsync(Id);
+
+    public void Dispose() => Vm.StateChanged -= StateHasChanged;
+}

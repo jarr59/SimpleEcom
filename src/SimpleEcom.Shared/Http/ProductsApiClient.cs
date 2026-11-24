@@ -11,9 +11,11 @@ public sealed class ProductsApiClient(HttpClient httpClient)
 
     /// <param name="search">Texto a buscar en nombre o SKU.</param>
     /// <param name="isActive">Filtra por estado; null devuelve todos.</param>
+    /// <param name="branchId">Catálogo de una sucursal: sus precios y sin lo que no vende. Null = precios base.</param>
     public async Task<Result<IReadOnlyList<ProductResponse>>> GetProductsAsync(
         string? search = null,
         bool? isActive = null,
+        Guid? branchId = null,
         CancellationToken cancellationToken = default)
     {
         var query = new List<string>();
@@ -27,6 +29,11 @@ public sealed class ProductsApiClient(HttpClient httpClient)
             query.Add($"isActive={(isActive.Value ? "true" : "false")}");
         }
 
+        if (branchId is not null)
+        {
+            query.Add($"branchId={branchId.Value}");
+        }
+
         var url = query.Count == 0 ? BasePath : $"{BasePath}?{string.Join('&', query)}";
         var result = await ApiResponseReader.SendAsync<List<ProductResponse>>(ct => httpClient.GetAsync(url, ct), cancellationToken);
 
@@ -35,9 +42,11 @@ public sealed class ProductsApiClient(HttpClient httpClient)
             : Result.Failure<IReadOnlyList<ProductResponse>>(result.Error);
     }
 
-    public Task<Result<ProductResponse>> GetProductAsync(Guid id, CancellationToken cancellationToken = default) =>
+    /// <param name="branchId">Ficha vista desde una sucursal: su precio e IsListed. Null = precio base.</param>
+    public Task<Result<ProductResponse>> GetProductAsync(Guid id, Guid? branchId = null, CancellationToken cancellationToken = default) =>
         ApiResponseReader.SendAsync<ProductResponse>(
-            ct => httpClient.GetAsync($"{BasePath}/{id}", ct), cancellationToken);
+            ct => httpClient.GetAsync(branchId is null ? $"{BasePath}/{id}" : $"{BasePath}/{id}?branchId={branchId.Value}", ct),
+            cancellationToken);
 
     public Task<Result<ProductResponse>> CreateProductAsync(CreateProductRequest request, CancellationToken cancellationToken = default) =>
         ApiResponseReader.SendAsync<ProductResponse>(

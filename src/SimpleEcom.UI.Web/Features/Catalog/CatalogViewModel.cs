@@ -1,17 +1,23 @@
 using SimpleEcom.Shared.Contracts.Products;
 using SimpleEcom.Shared.Http;
 using SimpleEcom.UI.Web.Common;
+using SimpleEcom.UI.Web.Features.Branches;
 
 namespace SimpleEcom.UI.Web.Features.Catalog;
 
-/// <summary>Estado y lógica del catálogo: búsqueda, orden y filtro de disponibilidad. Solo muestra productos activos.</summary>
+/// <summary>
+/// Estado y lógica del catálogo: búsqueda, orden y filtro de disponibilidad. Solo muestra productos activos que vende
+/// la sucursal del cliente, con sus precios (sin sucursal: todo el catálogo a precio base).
+/// </summary>
 public sealed class CatalogViewModel : ViewModelBase
 {
     private readonly ProductsApiClient _api;
+    private readonly CurrentBranchProvider _branch;
 
-    public CatalogViewModel(ProductsApiClient api)
+    public CatalogViewModel(ProductsApiClient api, CurrentBranchProvider branch)
     {
         _api = api;
+        _branch = branch;
         Load = new AsyncOperation(Notify);
     }
 
@@ -49,7 +55,8 @@ public sealed class CatalogViewModel : ViewModelBase
         }
 
         Sort = CatalogSort.Normalize(Sort);
-        var result = await Load.RunAsync(() => _api.GetProductsAsync(Search, isActive: true, cancellationToken));
+        var branch = await _branch.GetCurrentAsync(cancellationToken);
+        var result = await Load.RunAsync(() => _api.GetProductsAsync(Search, isActive: true, branch?.Id, cancellationToken));
 
         if (result.IsFailure)
         {
@@ -57,8 +64,8 @@ public sealed class CatalogViewModel : ViewModelBase
         }
         else
         {
-            // La Api ya filtra por activos; se repite por seguridad: un inactivo nunca debe verse en la tienda.
-            var visible = result.Value.Where(p => p.IsActive && (!OnlyAvailable || p.Stock > 0));
+            // La Api ya filtra por activos y por surtido de la sucursal; se repite por seguridad.
+            var visible = result.Value.Where(p => p.IsActive && p.IsListed && (!OnlyAvailable || p.Stock > 0));
             Products = [.. CatalogSort.Apply(visible, Sort)];
         }
 

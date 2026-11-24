@@ -23,7 +23,7 @@ public class CreateProductHandlerTests
         var result = await _handler.HandleAsync(Request());
 
         Assert.True(result.IsSuccess);
-        var stored = await new GetProductByIdHandler(_repository).HandleAsync(result.Value.Id);
+        var stored = await new GetProductByIdHandler(_repository, new InMemoryBranchProductRepository()).HandleAsync(result.Value.Id);
         Assert.Equal("TSHIRT-001", stored.Value.Sku);
     }
 

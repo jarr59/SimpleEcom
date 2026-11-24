@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SimpleEcom.Api.Domain.BranchProducts;
 using SimpleEcom.Api.Domain.Branches;
 using SimpleEcom.Api.Domain.Products;
 using SimpleEcom.Api.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddDbContext<SimpleEcomDbContext>(options => options.UseSqlServer(connectionString));
         services.AddScoped<IProductRepository, SqlProductRepository>();
         services.AddScoped<IBranchRepository, SqlBranchRepository>();
+        services.AddScoped<IBranchProductRepository, SqlBranchProductRepository>();
         return services;
     }
 }

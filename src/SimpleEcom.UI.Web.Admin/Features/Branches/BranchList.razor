@@ -95,6 +95,10 @@ else
                                aria-disabled="@(Vm.IsAnyBusy ? "true" : null)"
                                tabindex="@(Vm.IsAnyBusy ? -1 : 0)"
                                href="branches/@branch.Id/edit">Editar</a>
+                            <a class="btn btn-sm btn-outline-primary @(Vm.IsAnyBusy ? "disabled" : null)"
+                               aria-disabled="@(Vm.IsAnyBusy ? "true" : null)"
+                               tabindex="@(Vm.IsAnyBusy ? -1 : 0)"
+                               href="branches/@branch.Id/products">Precios<span class="visually-hidden"> y surtido de @branch.Name</span></a>
                             <BusyButton CssClass="btn-sm btn-outline-secondary"
                                         Busy="Vm.IsRowBusy(branch.Id, BranchRowAction.Toggle)"
                                         BusyText="@(branch.IsActive ? "Desactivando…" : "Activando…")"
