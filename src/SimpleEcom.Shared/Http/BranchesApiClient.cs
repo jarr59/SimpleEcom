@@ -55,4 +55,29 @@ public sealed class BranchesApiClient(HttpClient httpClient)
     public Task<Result> DeleteBranchAsync(Guid id, CancellationToken cancellationToken = default) =>
         ApiResponseReader.SendAsync(
             ct => httpClient.DeleteAsync($"{BasePath}/{id}", ct), cancellationToken);
+
+    /// <summary>Todos los productos con su surtido y precio en la sucursal.</summary>
+    /// <param name="search">Texto a buscar en nombre o SKU.</param>
+    public async Task<Result<IReadOnlyList<BranchProductResponse>>> GetBranchProductsAsync(
+        Guid branchId,
+        string? search = null,
+        CancellationToken cancellationToken = default)
+    {
+        var url = string.IsNullOrWhiteSpace(search)
+            ? $"{BasePath}/{branchId}/products"
+            : $"{BasePath}/{branchId}/products?search={Uri.EscapeDataString(search.Trim())}";
+        var result = await ApiResponseReader.SendAsync<List<BranchProductResponse>>(ct => httpClient.GetAsync(url, ct), cancellationToken);
+
+        return result.IsSuccess
+            ? Result.Success<IReadOnlyList<BranchProductResponse>>(result.Value)
+            : Result.Failure<IReadOnlyList<BranchProductResponse>>(result.Error);
+    }
+
+    public Task<Result<BranchProductResponse>> UpdateBranchProductAsync(
+        Guid branchId,
+        Guid productId,
+        UpdateBranchProductRequest request,
+        CancellationToken cancellationToken = default) =>
+        ApiResponseReader.SendAsync<BranchProductResponse>(
+            ct => httpClient.PutAsJsonAsync($"{BasePath}/{branchId}/products/{productId}", request, ct), cancellationToken);
 }

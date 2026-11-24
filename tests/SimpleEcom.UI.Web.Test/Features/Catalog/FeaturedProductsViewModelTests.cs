@@ -1,4 +1,5 @@
 using System.Net;
+using SimpleEcom.UI.Web.Features.Branches;
 using SimpleEcom.UI.Web.Features.Catalog;
 
 namespace SimpleEcom.UI.Web.Test.Features.Catalog;
@@ -10,7 +11,7 @@ public class FeaturedProductsViewModelTests
     private readonly FakeApiHandler _api = new();
     private readonly FeaturedProductsViewModel _vm;
 
-    public FeaturedProductsViewModelTests() => _vm = new FeaturedProductsViewModel(_api.CreateClient());
+    public FeaturedProductsViewModelTests() => _vm = new FeaturedProductsViewModel(_api.CreateClient(), CurrentBranchProvider.Fixed(null));
 
     [Fact]
     public async Task LoadAsync_PicksAtMostFourProductsWithStock()

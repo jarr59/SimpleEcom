@@ -17,7 +17,7 @@ partial class SimpleEcomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261118030153_AddBranches";
+    public override string LastMigrationId => "20261119031956_AddBranchProducts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,34 @@ partial class SimpleEcomDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("SimpleEcom.Api.Domain.BranchProducts.BranchProduct", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("IsListed")
+                    .HasColumnType("bit");
+
+                b.Property<decimal?>("PriceOverride")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("decimal(18,2)");
+
+                b.Property<Guid>("ProductId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.HasIndex("BranchId", "ProductId")
+                    .IsUnique();
+
+                b.ToTable("BranchProducts");
+            });
 
         modelBuilder.Entity("SimpleEcom.Api.Domain.Branches.Branch", b =>
             {
@@ -116,6 +144,21 @@ partial class SimpleEcomDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Products");
+            });
+
+        modelBuilder.Entity("SimpleEcom.Api.Domain.BranchProducts.BranchProduct", b =>
+            {
+                b.HasOne("SimpleEcom.Api.Domain.Branches.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("BranchId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SimpleEcom.Api.Domain.Products.Product", null)
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

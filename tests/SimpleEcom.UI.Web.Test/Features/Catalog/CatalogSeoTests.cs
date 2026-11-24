@@ -69,6 +69,16 @@ public class CatalogSeoTests
     }
 
     [Fact]
+    public void ProductJsonLd_NotSoldInTheBranch_IsOutOfStock()
+    {
+        var product = FakeApiHandler.Product(stock: 5, isListed: false);
+
+        using var json = JsonDocument.Parse(CatalogSeo.ProductJsonLd(product, "https://shop.test/p"));
+
+        Assert.Equal("https://schema.org/OutOfStock", json.RootElement.GetProperty("offers").GetProperty("availability").GetString());
+    }
+
+    [Fact]
     public void ProductJsonLd_CannotCloseTheScriptTag()
     {
         // El JSON va dentro de <script>: un nombre malicioso no debe poder cerrarlo e inyectar HTML.

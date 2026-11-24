@@ -19,6 +19,12 @@ builder.Services.AddHttpClient<BranchesApiClient>(client => client.BaseAddress =
 
 builder.Services.AddSingleton(TimeProvider.System);
 
+// Sucursal del cliente, resuelta una vez por petición y compartida por la barra y los precios de la página.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(sp => new CurrentBranchProvider(
+    sp.GetRequiredService<BranchesApiClient>(),
+    () => BranchCookie.Read(sp.GetRequiredService<IHttpContextAccessor>().HttpContext)));
+
 // ViewModels de Features/: uno nuevo por cada instancia de página (Transient).
 builder.Services.AddViewModels(typeof(Program).Assembly);
 

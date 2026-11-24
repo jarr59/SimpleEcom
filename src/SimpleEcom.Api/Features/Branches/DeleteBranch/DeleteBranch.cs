@@ -6,8 +6,8 @@ using SimpleEcom.Shared.Results;
 namespace SimpleEcom.Api.Features.Branches.DeleteBranch;
 
 /// <summary>
-/// Elimina una sucursal. Cuando existan precios, stock o pedidos asociados (fases siguientes)
-/// se deberá impedir el borrado y desactivarla en su lugar.
+/// Elimina una sucursal. Sus precios y surtido (<c>BranchProducts</c>) se borran en cascada.
+/// Cuando existan stock o pedidos asociados (fases siguientes) se deberá impedir el borrado y desactivarla en su lugar.
 /// </summary>
 public sealed class DeleteBranchHandler(IBranchRepository repository)
 {

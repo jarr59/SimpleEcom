@@ -47,7 +47,7 @@ public class ProductAdminHandlersTests
             .HandleAsync(created.Id, new UpdateProductRequest("Cambiado", null, 1m, Currency.USD, -1));
 
         Assert.Equal("Product.NegativeStock", result.Error.Code);
-        var stored = await new GetProductByIdHandler(_repository).HandleAsync(created.Id);
+        var stored = await new GetProductByIdHandler(_repository, new InMemoryBranchProductRepository()).HandleAsync(created.Id);
         Assert.Equal("Original", stored.Value.Name);
     }
 
@@ -79,7 +79,7 @@ public class ProductAdminHandlersTests
         var created = await SeedAsync("SKU-1");
 
         var deleted = await new DeleteProductHandler(_repository).HandleAsync(created.Id);
-        var lookup = await new GetProductByIdHandler(_repository).HandleAsync(created.Id);
+        var lookup = await new GetProductByIdHandler(_repository, new InMemoryBranchProductRepository()).HandleAsync(created.Id);
 
         Assert.True(deleted.IsSuccess);
         Assert.Equal(ErrorType.NotFound, lookup.Error.Type);
@@ -100,7 +100,7 @@ public class ProductAdminHandlersTests
         await SeedAsync("TSHIRT-2", name: "Camiseta azul");
         await SeedAsync("MUG-1", name: "Taza");
         await new ChangeProductStatusHandler(_repository).HandleAsync(shirt.Id, activate: false);
-        var handler = new GetProductsHandler(_repository);
+        var handler = new GetProductsHandler(_repository, new InMemoryBranchProductRepository());
 
         var bySearch = await handler.HandleAsync(search: "camiseta");
         var bySku = await handler.HandleAsync(search: "mug");

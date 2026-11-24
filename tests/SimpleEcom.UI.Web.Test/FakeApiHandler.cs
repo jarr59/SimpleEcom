@@ -53,8 +53,8 @@ internal sealed class FakeApiHandler : HttpMessageHandler
 
     public static ProductResponse Product(
         Guid? id = null, string sku = "SKU-1", string name = "Camiseta", bool isActive = true,
-        decimal price = 19.99m, int stock = 10) =>
-        new(id ?? Guid.NewGuid(), sku, name, null, price, Currency.USD, stock, isActive);
+        decimal price = 19.99m, int stock = 10, bool isListed = true) =>
+        new(id ?? Guid.NewGuid(), sku, name, null, price, Currency.USD, stock, isActive, isListed);
 
     public static BranchResponse Branch(
         Guid? id = null,

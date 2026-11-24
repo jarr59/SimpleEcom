@@ -1,4 +1,5 @@
 using System.Net;
+using SimpleEcom.UI.Web.Features.Branches;
 using SimpleEcom.UI.Web.Features.Catalog;
 
 namespace SimpleEcom.UI.Web.Test.Features.Catalog;
@@ -13,7 +14,7 @@ public class CatalogViewModelTests
 
     public CatalogViewModelTests()
     {
-        _vm = new CatalogViewModel(_api.CreateClient());
+        _vm = new CatalogViewModel(_api.CreateClient(), CurrentBranchProvider.Fixed(null));
         _vm.StateChanged += () => _notifications++;
     }
 
@@ -133,5 +134,23 @@ public class CatalogViewModelTests
         Assert.NotNull(_vm.Products);
         Assert.Empty(_vm.Products);
         Assert.False(_vm.Load.IsBusy);
+    }
+
+    [Fact]
+    public async Task LoadAsync_WithBranch_RequestsThatBranchCatalogAndHidesWhatItDoesNotSell()
+    {
+        var branch = FakeApiHandler.Branch();
+        var url = $"/api/products?isActive=true&branchId={branch.Id}";
+        var api = new FakeApiHandler().On(HttpMethod.Get, url, HttpStatusCode.OK, new[]
+        {
+            FakeApiHandler.Product(sku: "HERE", price: 12m),
+            FakeApiHandler.Product(sku: "NOT-HERE", isListed: false)
+        });
+        var vm = new CatalogViewModel(api.CreateClient(), CurrentBranchProvider.Fixed(branch));
+
+        await vm.LoadAsync();
+
+        Assert.Equal(["GET " + url], api.Requests);
+        Assert.Equal(["HERE"], vm.Products!.Select(p => p.Sku));
     }
 }

@@ -1,6 +1,7 @@
 @* Barra bajo la cabecera: en qué sucursal compra el cliente, o una invitación a elegirla.
    No bloquea la navegación (los enlaces directos y los buscadores siguen funcionando).
-   Streaming: la llamada a la Api no retrasa el envío de la página; el hueco está reservado en CSS para que no salte. *@
+   Streaming: la llamada a la Api no retrasa el envío de la página; el hueco está reservado en CSS para que no salte.
+   Comparte CurrentBranchProvider con la página: si la página ya resolvió la sucursal (precios), no se repite la llamada. *@
 @attribute [StreamRendering]
 @inject CurrentBranchViewModel Vm
 @inject NavigationManager Navigation
@@ -47,9 +48,6 @@
 }
 
 @code {
-    [CascadingParameter]
-    public HttpContext? HttpContext { get; set; }
-
     private string RelativePath => Navigation.ToBaseRelativePath(Navigation.Uri);
 
     private bool IsOnBranchesPage =>
@@ -62,7 +60,7 @@
     protected override async Task OnInitializedAsync()
     {
         Vm.StateChanged += StateHasChanged;
-        await Vm.LoadAsync(BranchCookie.Read(HttpContext));
+        await Vm.LoadAsync();
     }
 
     public void Dispose() => Vm.StateChanged -= StateHasChanged;
